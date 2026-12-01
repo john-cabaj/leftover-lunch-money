@@ -421,6 +421,26 @@ describe('per-category income max (over-performer not masked by under-budget)', 
     };
     closeTo(pure.incomeInflow(summary, categories), 12129.38 + 1331);
   });
+  test('after the period ends, unmet expected income no longer counts', () => {
+    const summary = {
+      totals: {},
+      categories: [
+        { category_id: 1, totals: { budgeted: 11804.14, other_activity: 11804.13, recurring_activity: 0, available: 0 } },
+        { category_id: 2, totals: { budgeted: 1331, other_activity: 1331.22, recurring_activity: 0, available: 0 } },
+        { category_id: 3, totals: { budgeted: null, other_activity: 11, recurring_activity: 0, available: null } }
+      ]
+    };
+    const categories = {
+      categories: [
+        { id: 1, is_income: true, exclude_from_totals: false, is_group: false, group_id: null, children: [] },
+        { id: 2, is_income: true, exclude_from_totals: false, is_group: false, group_id: null, children: [] },
+        { id: 3, is_income: true, exclude_from_totals: false, is_group: false, group_id: null, children: [] }
+      ]
+    };
+    closeTo(pure.incomeInflow(summary, categories, true), 11804.13 + 1331.22 + 11);
+    closeTo(pure.incomeInflow(summary, categories, false), 11804.14 + 1331.22 + 11);
+    closeTo(pure.computeLeftover(summary, categories).inflow, 11804.13 + 1331.22 + 11);
+  });
 });
 
 describe('group / child mutual exclusion', () => {

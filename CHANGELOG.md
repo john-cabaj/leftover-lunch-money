@@ -4,6 +4,11 @@ All notable changes to this widget. Releases follow the repo's `refs/tags/vN`
 tags; commit messages use conventional prefixes (`fix:`, `feat:`, `refactor:`,
 `style:`, `docs:`).
 
+## Unreleased — 2026-12-01
+
+- `fix`: once a budget period ends, Inflow counts each income category's actual activity instead of still counting an unmet budget, so an income category that landed a cent below its budget no longer inflates the leftover.
+- `docs`: clarify the ended-period income rule in the leftover-math skill and the inline calculation comments.
+
 ## v17 — 2026-11-08
 
 - `refactor`: consolidated the per-entry activity sum into `entryActivity`, clarified the budget-based row contribution logic, and extracted the adjacent-period summary probe into `fetchAdjacentSummary`. There are no widget behavior changes since v16.

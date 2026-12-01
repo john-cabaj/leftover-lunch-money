@@ -1506,36 +1506,37 @@ function categoryRows(summary, categories, adjacentSummary, addBackUnderspend = 
   ));
 }
 
-// The period's income under Lunch Money's "max" budget-income option, applied
-// PER CATEGORY: every counted income entry contributes the larger of its own
-// budget (totals.budgeted) and its own realized activity (other_activity +
-// recurring_activity), as a magnitude. A per-category max — not a max of the
-// two summed totals — is what keeps an income source that overperforms its
-// budget from being masked by another source running below its budget: John's
-// Income realizing $12,129.38 against an $11,804.14 budget still counts the
-// full $12,129.38 even while Missy's Income sits at its $1,331 budget with no
-// activity. This lands on the summary's own totals.inflow.recurring_expected
-// figure (received income + budgets not yet received), matching what Lunch
-// Money's budget page shows as expected income. Entries without a budget still
-// contribute their realized activity; a budgeted-but-unreceived income category
-// counts its full budget.
-function incomeInflow(summary, categories) {
+// The period's income while in progress under Lunch Money's "max" budget-income
+// option, applied PER CATEGORY: every counted income entry contributes the larger
+// of its own budget (totals.budgeted) and its own realized activity
+// (other_activity + recurring_activity), as a magnitude. A per-category max —
+// not a max of the two summed totals — is what keeps an income source that
+// overperforms its budget from being masked by another source running below its
+// budget: John's Income realizing $12,129.38 against an $11,804.14 budget still
+// counts the full $12,129.38 even while Missy's Income sits at its $1,331
+// budget with no activity. This lands on the summary's own
+// totals.inflow.recurring_expected figure (received income + budgets not yet
+// received), matching what Lunch Money's budget page shows as expected income.
+// Entries without a budget still contribute their realized activity; a
+// budgeted-but-unreceived income category counts its full budget. Once the
+// period has ended, an unmet budget is gone, so only realized activity counts.
+function incomeInflow(summary, categories, periodEnded = false) {
   const { entries } = countedEntries(summary, categories, true);
   return entries.reduce((total, entry) => {
     const budgeted = entry.totals.budgeted != null ? Math.abs(entry.totals.budgeted) : 0;
     const activity = Math.abs(entry.totals.other_activity || 0) + Math.abs(entry.totals.recurring_activity || 0);
-    return total + Math.max(budgeted, activity);
+    return total + (periodEnded ? activity : Math.max(budgeted, activity));
   }, 0);
 }
 
 // Money in this period minus what it commits to spend. Inflow is the general
-// pool Lunch Money calls "budgetable": the period's income — the per-category
-// max of expected vs realized (incomeInflow) — plus the rollover pool balance
-// carried into it. Outflow counts rollover categories at their committed budget
-// (plus overspend) and non-rollover categories at their actual activity, plus
-// the uncategorized spend that lives outside all rows: non-rollover
-// underspending stays leftover while carried funds do not, and non-budget
-// spending still shrinks it. An optional adjacent-period summary improves
+// pool Lunch Money calls "budgetable": the period's income (incomeInflow) — the
+// per-category max of expected vs realized while in progress — plus the rollover
+// pool balance carried into it. Outflow counts rollover categories at their
+// committed budget (plus overspend) and non-rollover categories at their
+// actual activity, plus the uncategorized spend that lives outside all rows:
+// non-rollover underspending stays leftover while carried funds do not, and
+// non-budget spending still shrinks it. An optional adjacent-period summary improves
 // rollover detection, and `addBackUnderspend` is false until the period has
 // ended. Returns null when either response lacks the arrays the math depends
 // on, so a malformed 200 falls back to the last good cache instead of caching
@@ -1548,7 +1549,7 @@ function computeLeftover(summary, categories, adjacentSummary, addBackUnderspend
     return null;
   }
 
-  const inflow = incomeInflow(summary, categories)
+  const inflow = incomeInflow(summary, categories, addBackUnderspend)
     + ((summary.rollover_pool && summary.rollover_pool.budgeted_to_base) || 0);
   const outflow = categoryRows(summary, categories, adjacentSummary, addBackUnderspend)
     .reduce((sum, row) => sum + row.contribution, 0)
