@@ -4,9 +4,11 @@ All notable changes to this widget. Releases follow the repo's `refs/tags/vN`
 tags; commit messages use conventional prefixes (`fix:`, `feat:`, `refactor:`,
 `style:`, `docs:`).
 
-## Unreleased — 2026-12-01
+## v18 — 2026-12-02
 
+- `feat`: add best-effort iPhone Duo and iPad widget support. `extraLarge` and `extraLargePortrait` both use the large overview config (Inflow / Leftover / Outflow, then unreviewed transactions) so iPad and Duo match the iPhone layout. iPad container sizes use the HIG Canvas column (iPadOS renders at canvas size, then scales down) and include the M4/M5 default rows HIG omits; the Duo reuses the iPhone PRO/MAX rows because Apple publishes no Duo widget dimensions. The existing iPhone size rows are unchanged.
 - `fix`: once a budget period ends, Inflow counts each income category's actual activity instead of still counting an unmet budget, so an income category that landed a cent below its budget no longer inflates the leftover.
+- `fix`: `extraLargePortrait` budgets its unreviewed list against the taller 4x6 container with an explicit 6/4 grid-ratio fallback (Scriptable has no runtime widget-size API), so the extra vertical room shows more transactions instead of blank space.
 - `docs`: clarify the ended-period income rule in the leftover-math skill and the inline calculation comments.
 
 ## v17 — 2026-11-08

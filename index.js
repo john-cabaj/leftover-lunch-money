@@ -5,8 +5,9 @@
  *   Pulls the current budget period’s totals and unreviewed transactions      *
  *   or, with the “previous” widget parameter, the prior period — from the     *
  *   Lunch Money API, computes the period leftover, and renders it as a        *
- *   family-specific layout (small / medium / large / extraLarge, plus the     *
- *   lock-screen accessory rectangular / circular / inline widgets).           *
+ *   family-specific layout (small / medium / large / extraLarge /            *
+ *   extraLargePortrait, plus the lock-screen accessory rectangular /          *
+ *   circular / inline widgets).                                               *
  *                                                                             *
  *   Layout rules of the road:                                                 *
  *     - Every size/measurement used to lay anything out is a named constant   *
@@ -322,7 +323,7 @@ const UPDATE_CHECK_KEY = "lunchMoneyUpdateCheck";
 // the pushed tag; UPDATE_CHECK_MS throttles the check to once a day. The check
 // reads the repo's git TAGS (see fetchUpdateInfo) — this project ships each
 // version as a tag and publishes no GitHub Release objects.
-const SCRIPT_VERSION = "v17";
+const SCRIPT_VERSION = "v18";
 const UPDATE_REPO = "john-cabaj/leftover-lunch-money";
 const UPDATE_CHECK_MS = 86400000; // 24 hours
 
@@ -372,8 +373,8 @@ function leanLineHeight(size) { return Math.ceil(size * LEAN_LINE_FACTOR); }
 
 // Widget container sizes (pt): [width, small, medium, large] for the widget
 // families by device screen (portrait points). Read from Device.screenSize() so
-// widths and row budgets scale to whatever iPhone this runs on; values follow
-// Apple's widget HIG. Phones whose heights resolve to the same sizes share one
+// widths and row budgets scale to whatever device this runs on; values follow
+// Apple's widget HIG. Screen heights that resolve to the same sizes share one
 // array, and unknown heights fall back to the X-class (329x155) family.
 function widgetSizes() {
   const h = Math.max(Device.screenSize().width, Device.screenSize().height);
@@ -384,7 +385,28 @@ function widgetSizes() {
   const PLUS = [348, 159, 157, 357]; // 7/8 Plus (736)
   const SE   = [321, 148, 148, 324]; // 7/8, SE 2nd/3rd gen (667)
   const SE1  = [292, 141, 141, 311]; // SE 1st gen (568)
-  const SPEC = ({
+  // iPad and iPhone Duo use the same [width, small, medium, large] shape. iPad
+  // rows are the HIG's Canvas column: iPadOS renders widgets at canvas size and
+  // then scales them down to the Device size, so the internal font/row fit must
+  // use the larger canvas values. Apple publishes no Duo widget sizes; its outer
+  // content area (~382pt after the rail) matches the iPhone PRO row and its inner
+  // display shows two ~433pt pages, matching the iPhone Pro Max row. This table
+  // is separate so the verified iPhone rows stay untouched.
+  const TABLET = ({
+    678: PRO, 951: MAX,                                          // iPhone Duo outer / inner
+    1024: [305.5, 141, 141, 305.5],                               // iPad 9.7, mini 5, Pro 9.7
+    1133: [305.5, 141, 141, 305.5],                               // iPad mini 6
+    1080: [320.5, 146, 146, 320.5],                               // iPad 7/8/9
+    1180: [342, 155, 155, 342],                                   // iPad Air 4/5, 10th gen
+    1112: [327.5, 150, 150, 327.5],                               // iPad Air 3, Pro 10.5
+    1194: [342, 155, 155, 342],                                   // iPad Pro 11 (1st-6th gen)
+    1210: [342, 155, 155, 342],                                   // iPad Pro 11 (M4/M5); HIG omits this row
+    1373: [350, 162, 162, 350], 1389: [350, 162, 162, 350],      // iPad Pro 12.9 "More Space"
+    1366: [378.5, 170, 170, 378.5],                               // iPad Pro 12.9, Air 13
+    1376: [378.5, 170, 170, 378.5],                               // iPad Pro 13 (M4/M5); HIG omits this row
+    1590: [412, 188, 188, 412]                                    // iPad Pro 13 "More Space"
+  })[h];
+  const PHONE = ({
     932: MAX, 926: MAX,
     896: LG,
     874: PRO, 852: PRO, 844: PRO,
@@ -392,7 +414,8 @@ function widgetSizes() {
     736: PLUS,
     667: SE,
     568: SE1
-  })[h] || MODERN;
+  })[h];
+  const SPEC = TABLET || PHONE || MODERN;
   return { width: SPEC[0], small: SPEC[1], medium: SPEC[2], large: SPEC[3] };
 }
 
@@ -411,9 +434,14 @@ const ACCESSORY_SPECS = {
   736: [170, 76, 76],                                           // 7/8 Plus
   667: [153, 68, 68]                                            // 7/8, SE 2nd/3rd gen
 };
+// The Duo's lock-screen accessory is wider than the phone table's; Apple
+// publishes no Duo sizes, so reuse the measured shape for both displays.
+const DUO_ACCESSORY_SPECS = {
+  678: [143, 59.67, 59.67], 951: [143, 59.67, 59.67]            // iPhone Duo outer / inner
+};
 function accessorySize() {
   const h = Math.max(Device.screenSize().width, Device.screenSize().height);
-  const spec = ACCESSORY_SPECS[h] || ACCESSORY_SPECS[812];
+  const spec = DUO_ACCESSORY_SPECS[h] || ACCESSORY_SPECS[h] || ACCESSORY_SPECS[812];
   return { rectW: spec[0], rectH: spec[1], circular: spec[2] };
 }
 const ACCESSORY_SIZE = accessorySize();
@@ -421,12 +449,24 @@ const ACCESSORY_SIZE = accessorySize();
 // Height budget per layout. review keeps +2pt slack so the last row isn't
 // clipped on the taller (~170pt) medium widgets; the rectangular accessory
 // budgets against its own device height (a lock-screen element, so the home
-// screens' WIDGET_SIZE never applies).
+// screens' WIDGET_SIZE never applies). extraLargePortrait's taller container is
+// resolved separately by widgetHeight().
 const WIDGET_HEIGHTS = {
   review: WIDGET_SIZE.medium + 2,
   overview: WIDGET_SIZE.large,
   accessoryRectangular: ACCESSORY_SIZE.rectH
 };
+// extraLargePortrait is the 4x6 iPhone family. Scriptable exposes no runtime
+// widget-size API and HIG publishes no per-device iPhone portrait-extra-large
+// point sizes, so use the 4x6/4x4 grid ratio as an explicit fallback.
+const EXTRA_LARGE_PORTRAIT_GRID_RATIO = 6 / 4;
+function extraLargePortraitHeight() {
+  return Math.round(WIDGET_SIZE.large * EXTRA_LARGE_PORTRAIT_GRID_RATIO);
+}
+function widgetHeight(family, layout) {
+  if (family === "extraLargePortrait") return extraLargePortraitHeight();
+  return WIDGET_HEIGHTS[layout];
+}
 const PADDING_Y = 28;      // setPadding(14, 10, 14, 10)
 const TOP_PAD = 14;        // default top inset; small drops to topPad below
 const STACK_SPACING = 2;   // mainStack.spacing
@@ -461,7 +501,7 @@ const MENLO_LEFT_INSET = 1;
 // rows), so a gap tweak always lands in both places together.
 const REVIEW_GAP = 0;      // review: header → metrics/list split; medium's headerPad
                            // (6pt) plus this gap stays at 6pt so row counts don't change
-const OVERVIEW_GAP = 6;    // overview + extraLarge: header → body
+const OVERVIEW_GAP = 6;    // overview: header → body
 const LIST_BODY_GAP = 10;  // overview: metric row → "Unreviewed Transactions" caption
 const TITLE_TIME_GAP = 4;  // brand title → last-update time on the same line
 const INLINE_GAP = 8;      // gap between a row's left label and its right value
@@ -596,6 +636,13 @@ function smallAmountFont() {
 }
 
 const smallLayout = { layout: "stacked", caption: SMALL_CAPTION, amount: smallAmountFont(), topPad: 10 };
+
+// extraLarge (iPad wide) and extraLargePortrait (the tall 4x6 iOS 27 family)
+// both use the large overview layout: Inflow / Leftover / Outflow, then the
+// unreviewed transactions. They reuse the large text sizes rather than the
+// retired extraLarge 46pt breakdown figure so the three columns fit and the
+// widget matches the iPhone large layout on every device. extraLargePortrait's
+// row budget is resolved by widgetHeight() because its container is taller.
 const FAMILY_LAYOUTS = {
   small:      smallLayout,
   // medium: a 6pt push-in above the title keeps it clear of the top edge, and
@@ -603,7 +650,8 @@ const FAMILY_LAYOUTS = {
   // review gap compensates so every device keeps its verified row count
   medium:     { layout: "review", caption: 13, amount: 30, detailFont: 11, payeeLen: 28, headerPad: 6, headerGap: 0 },
   large:      { layout: "overview", caption: 14, amount: 30, detailFont: 12, payeeLen: 30 },
-  extraLarge: { layout: "breakdown", caption: 15, amount: 46, detailFont: 11 },
+  extraLarge: { layout: "overview", caption: 14, amount: 30, detailFont: 12, payeeLen: 30 },
+  extraLargePortrait: { layout: "overview", caption: 14, amount: 30, detailFont: 12, payeeLen: 30 },
   // Lock-screen accessories: no gradient background, no header, tighter margins
   // (each family only lists the insets it overrides; the tap URL is set
   // best-effort on all families in getWidget). The rectangular widget shows the
@@ -623,9 +671,10 @@ const FAMILY_LAYOUTS = {
 const BUDGET_ONLY_LAYOUTS = ["stacked", "accessoryCircular", "accessoryInline"];
 
 // Each layout name maps to its body renderer; renderWidget just dispatches on it
-// — the same table-driven shape METRICS and FAMILY_LAYOUTS use. Review, overview,
-// and breakdown share the header+spacer skeleton (with distinct gaps); the
-// stacked small widget and the lock-screen accessories build their own bodies.
+// — the same table-driven shape METRICS and FAMILY_LAYOUTS use. Review and
+// overview share the header+spacer skeleton; breakdown is retained only as the
+// unknown-layout fallback, and the stacked small widget and lock-screen
+// accessories build their own bodies.
 // Feel right here in the configuration block (not a later section) because the
 // boot sequence at the top of SETUP calls renderWidget via getWidget, and a
 // table defined lower in the file would still be in its temporal dead zone then.
@@ -874,7 +923,7 @@ async function getWidget() {
   widget.refreshAfterDate = new Date(Date.now() + CACHED_MS);
 
   const widgetFamily = config.widgetFamily;
-  const layoutConfig = FAMILY_LAYOUTS[widgetFamily] || FAMILY_LAYOUTS.undefined;
+  const layoutConfig = { ...(FAMILY_LAYOUTS[widgetFamily] || FAMILY_LAYOUTS.undefined), family: widgetFamily };
   const accessory = !!layoutConfig.accessory;
   // Lock-screen accessories render on a translucent widget backdrop (no gradient)
   // and use the smaller lock-screen margins.
@@ -1537,10 +1586,10 @@ function incomeInflow(summary, categories, periodEnded = false) {
 // actual activity, plus the uncategorized spend that lives outside all rows:
 // non-rollover underspending stays leftover while carried funds do not, and
 // non-budget spending still shrinks it. An optional adjacent-period summary improves
-// rollover detection, and `addBackUnderspend` is false until the period has
-// ended. Returns null when either response lacks the arrays the math depends
-// on, so a malformed 200 falls back to the last good cache instead of caching
-// an empty result.
+// rollover detection; `addBackUnderspend` distinguishes an ended period (true)
+// from an in-progress one (false), and production passes it explicitly. Returns
+// null when either response lacks the arrays the math depends on, so a malformed
+// 200 falls back to the last good cache instead of caching an empty result.
 function computeLeftover(summary, categories, adjacentSummary, addBackUnderspend = true) {
   if (!summary || !Array.isArray(summary.categories)) {
     return null;
@@ -1886,8 +1935,9 @@ function writeUpdateCheck(info) {
              WIDGET LAYOUTS
 *****************************************************/
 
-// Top-level renderer: picks the layout's body from LAYOUT_RENDERERS (extraLarge
-// maps to the breakdown entry; anything unknown falls back to it too)
+// Top-level renderer: picks the layout's body from LAYOUT_RENDERERS. Every
+// shipped family resolves to its own layout; anything unknown falls back to the
+// retained breakdown body.
 function renderWidget(mainStack, data, config) {
   const renderer = LAYOUT_RENDERERS[config.layout] || LAYOUT_RENDERERS.breakdown;
   renderer(mainStack, data, config);
@@ -1902,8 +1952,9 @@ function withHeaderAndSpacer(mainStack, data, config, gap, body) {
   mainStack.addSpacer();
 }
 
-// extraLarge body: Leftover amount plus Inflow / Outflow detail lines. Fed to
-// withHeaderAndSpacer like the review/overview bodies. Taps open Budget.
+// Fallback breakdown body: Leftover amount plus Inflow / Outflow detail lines.
+// No shipped family selects it; fed to withHeaderAndSpacer like the other
+// header-based bodies. Taps open Budget.
 function addBreakdownSection(parent, data, config) {
   const budget = parent.addStack();
   budget.layoutVertically();
@@ -1965,7 +2016,7 @@ function addTimestamp(parent, timeText, config, invisible) {
   return label;
 }
 
-// Brand title row. On the header-based widgets (review / overview / breakdown)
+// Brand title row. On the header-based widgets (review / overview / breakdown fallback)
 // LUNCH MONEY stays dead-center with the timestamp right next to it
 // (TITLE_TIME_GAP apart): an invisible mirror of the time balances the time +
 // gap on the left and the two flexible spacers share the rest, so the centering
@@ -2215,7 +2266,7 @@ function metricColumnWidth(size, alignLeft) {
 // derived from the widget's fixed height minus everything rendered above the
 // list, so we never let a row run past the widget's bottom edge.
 function addUnreviewedItems(parent, data, config) {
-  const items = (data.unreviewed || []).slice(0, maxUnreviewedCount(data, config));
+  const items = (data.unreviewed || []).slice(0, maxUnreviewedCount(data, config, config.family));
   if (items.length === 0) {
     addUnreviewedEmpty(parent, data.unreviewedStatus, config);
   } else {
@@ -2228,8 +2279,8 @@ function addUnreviewedItems(parent, data, config) {
 
 // Vertical points available to the unreviewed list after padding, header,
 // spacers, metric rows, and the section caption are accounted for
-function listHeightBudget(data, config) {
-  const height = WIDGET_HEIGHTS[config.layout];
+function listHeightBudget(data, config, family) {
+  const height = widgetHeight(family, config.layout);
   if (config.layout === "review") {
     // medium: list shares the row's fixed height with the metrics column; the
     // top-of-list line reserves its line + LIST_BOTTOM_SLACK (badgeLineHeight)
@@ -2275,10 +2326,10 @@ function rowFitHeight(config) {
 // How many rows fit: the budget divided by the row pitch. The trailing
 // flexible spacer absorbs whatever's left, so rows can run right up to the
 // widget's bottom edge.
-function maxUnreviewedCount(data, config) {
+function maxUnreviewedCount(data, config, family) {
   const items = data.unreviewed || [];
   if (items.length === 0) return 0;
-  const count = Math.max(1, Math.floor(listHeightBudget(data, config) / rowFitHeight(config)));
+  const count = Math.max(1, Math.floor(listHeightBudget(data, config, family) / rowFitHeight(config)));
   return Math.min(items.length, count);
 }
 
@@ -2386,8 +2437,8 @@ function menloInsetLayout(config) {
 // while always leaving room for the fixed gap and the widest signed amount.
 // Widths come from the real list width the layout hands the row (listWidth) —
 // never the whole widget, so long names use the space the layout actually
-// gives them. Other layouts (large/extraLarge) use the fixed payeeLen from
-// their config.
+// gives them. Other layouts (large/extraLarge/extraLargePortrait) use the fixed
+// payeeLen from their config.
 function payeeMax(config) {
   const fs = detailFontSize(config);
   const width = listWidth(config);
@@ -2513,8 +2564,8 @@ function addAmount(parent, value, opts = {}) {
   }
 }
 
-// extraLarge: Leftover amount plus Inflow / Outflow detail lines. Leftover is
-// rendered separately by addBreakdownSection, so only the other rows go here.
+// Fallback breakdown rows: Inflow / Outflow detail lines. Leftover is rendered
+// separately by addBreakdownSection, so only the other rows go here.
 function addBreakdown(mainStack, data, detailFont) {
   METRICS.filter((metric) => metric.id !== "leftover")
     .forEach((metric) => addDetailRow(mainStack, metric.label, metric.value(data), detailFont));

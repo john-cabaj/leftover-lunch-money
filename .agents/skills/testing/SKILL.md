@@ -21,7 +21,7 @@ The seven slices (markers in `index.js` are the anchors; a missing or inverted m
 | 4 | `function carryForwardSideList(` | `// GET request against the Lunch Money API:` | the side-list carry-forward and the per-field recency fallback |
 | 5 | `function periodPathParts(data) {` | the `/summary` breakdown comment | the tap/URL builders (`periodPathParts`, `budgetTapUrl`, `transactionPageUrl`, `unreviewedTapUrl`, `deletePendingTapUrl`, `updateTapUrl`, `appDeepLink`, …) |
 | 6 | `const LINE_HEIGHT_FACTOR = 1.15;` | `const LAYOUT_RENDERERS = {` | the layout constants and `FAMILY_LAYOUTS` |
-| 7 | `function listHeightBudget(data, config) {` | `function smallDetailSize(config, fallback) {` | the list budgets |
+| 7 | `function listHeightBudget(data, config, family) {` | `function smallDetailSize(config, fallback) {` | the list budgets and family height resolver |
 
 **Keep the boundary comments and function signatures intact.** A moved marker silently changes *what* is tested — the suite will still pass while asserting less. When a function moves, re-check that its slice still contains it.
 
@@ -41,14 +41,15 @@ The tap URLs are asserted as hardcoded golden strings ("the `scriptable:///run?s
 
 `formatMoney` · `computeLeftover` and its invariants (including group/child mutual exclusion and the per-category income max) · `carryForwardSideList` and `sideListUpdatedAt` · `addBudgetPeriod` / `getBudgetPeriodForDate` / `periodLabelFor` / `reconcilePeriodRange` / `periodIsFullMonth` · the tap URL builders (golden) · the update tag logic (`tagVersion`, `newestTag`, `isNewerVersion`) · the widget layout fit math.
 
-The **fit spec** — the device tables, row pitches, list budgets, fitted row counts and the badge reserve — lives in the `widget layout (deterministic fit math)` spec at the end of the file, and the `widget-layout` skill's Verification section is its reference (regions, stubs, pinned matrices, recalibration workflow). It is layout knowledge: keep it there, and keep the two in sync when the numbers move.
+The **fit spec** — the device tables (including the tablet/Duo size rows), row pitches, list budgets, fitted row counts and the badge reserve — lives in the `widget layout (deterministic fit math)` spec at the end of the file, and the `widget-layout` skill's Verification section is its reference (regions, stubs, pinned matrices, recalibration workflow). It is layout knowledge: keep it there, and keep the two in sync when the numbers move.
 
 ## What the suite does not cover
 
-The **boot path**: the file's Scriptable globals, the API calls, the cache, and the actual rendering. The suite is headless pure logic; a full render or tap flow needs a stub harness (Scriptable globals + a mock API), and no such harness ships in the repo today. Until one does, the only end-to-end check is an on-device Scriptable run — say so rather than claiming the suite proved it.
+WidgetKit pixels. The pure-logic suite is headless, and `tools/boot-harness.mjs` covers the boot/render/tap path against Scriptable stubs (every widget family, including `extraLargePortrait`). Neither can prove the on-device visual fit; that still needs an on-device or simulator run — say so rather than claiming the suite proved it.
 
 ## Running and extending
 
 - `node --test test/*.test.js` (the pre-commit hook runs it whenever `index.js` or `test/` changes; `node --check index.js` guards syntax).
+- `node tools/boot-harness.mjs` for boot/render/tap coverage against Scriptable stubs.
 - To add a case for a pure function: make sure it sits inside one of the seven slices, expose it in `loadPureLogic()`, then assert it. If a new pure function needs testing, either widen an existing slice's marker or add a slice — and keep the boundary comments intact.
-- To add a layout expectation: extend the fit spec's pinned matrix, and update the `widget-layout` skill's Verification reference if the numbers move.
+- To add a layout expectation: extend the fit spec's pinned matrix, and update the `widget-layout` skill's Verification reference if the numbers move. Tablet/Duo sizes go in the separate tablet cases; don't fold them into the iPhone matrix.

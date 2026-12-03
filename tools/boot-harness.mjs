@@ -204,15 +204,15 @@ function check(name, ok, detail) {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`);
 }
 
-const FAMILIES = ['small', 'medium', 'large', 'extraLarge', 'accessoryCircular', 'accessoryRectangular', 'accessoryInline'];
+const FAMILIES = ['small', 'medium', 'large', 'extraLarge', 'extraLargePortrait', 'accessoryCircular', 'accessoryRectangular', 'accessoryInline'];
 // The top-of-list line renders only where a list (or the stacked metrics) sits
-// under it; the leftover-only accessories and the extraLarge breakdown have no
-// list, so no line.
-const BADGE_FAMILIES = ['small', 'medium', 'large', 'accessoryRectangular'];
-const LIST_FAMILIES = ['medium', 'large', 'accessoryRectangular'];
+// under it; the leftover-only accessories have no list, so no line. Both
+// extraLarge and extraLargePortrait use the large overview, so they do.
+const BADGE_FAMILIES = ['small', 'medium', 'large', 'extraLarge', 'extraLargePortrait', 'accessoryRectangular'];
+const LIST_FAMILIES = ['medium', 'large', 'extraLarge', 'extraLargePortrait', 'accessoryRectangular'];
 // The rectangular accessory keeps its whole column URL-free so a tap can never
 // shadow the badge's own target.
-const UNREVIEWED_URL_FAMILIES = ['medium', 'large'];
+const UNREVIEWED_URL_FAMILIES = ['medium', 'large', 'extraLarge', 'extraLargePortrait'];
 const BUDGET_TARGET_FAMILIES = ['small', 'accessoryCircular', 'accessoryInline'];
 const FIXED_LABELS = new Set([
   'LUNCH MONEY', 'Unreviewed Transactions', 'Inflow', 'Outflow', 'Leftover',

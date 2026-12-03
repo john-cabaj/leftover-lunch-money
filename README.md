@@ -1,10 +1,10 @@
 <img width="309" height="90" alt="powered-by-lunch-money-badge" src="https://github.com/user-attachments/assets/eff31e9e-8e34-4cc0-86b1-1cd9cd230dcf" />
 
 
-Disclaimer: based on the great widget from @aryascripts, subsequently forked from @berndsalewski as well.
+Disclaimer: initially based on the great widget from @aryascripts, as well as from @berndsalewski.
 
 # Lunch Money Widget
-<img width="806" height="374" alt="IMG_0017" src="https://github.com/user-attachments/assets/64b2806b-b767-458d-9b0a-a344b534caf4" />
+<img width="806" height="374" alt="medium" src="https://github.com/user-attachments/assets/39dd3a48-55ed-4212-9969-5e2b3fdaa58c" />
 
 An iOS Widget for Leftover Lunch Money status, along with a short list of unreviewed transactions, and an indicator when there are pending deleted transactions.
 
@@ -33,7 +33,7 @@ Tapping the widget opens the Lunch Money web app in a Scriptable WebView (inside
 
 1. Download [Scriptable](https://scriptable.app)
 2. Add new script
-3. Copy and paste the contents of [index.js](https://raw.githubusercontent.com/john-cabaj/leftover-lunch-money/refs/tags/v17/index.js) and save
+3. Copy and paste the contents of [index.js](https://raw.githubusercontent.com/john-cabaj/leftover-lunch-money/refs/tags/v18/index.js) and save
 4. Tap and hold on the script name, select rename, name the script "Leftover Lunch Money"
 
    NOTE: This is not required for functionality, but describes the script for ease of use.
@@ -45,12 +45,12 @@ Tapping the widget opens the Lunch Money web app in a Scriptable WebView (inside
 11. Tap and hold the new widget, select "Edit Widget"
 12. Select Leftover Lunch Money from the list and select options as you see fit ("previous" = previous period, "current" or otherwise = current period):
     
-      <img width="400" height="400" alt="options" src="https://github.com/user-attachments/assets/2fca5093-1e4f-48e8-83f6-83ab746a94f6" />
+      <img width="400" height="400" alt="IMG_0407" src="https://github.com/user-attachments/assets/e05b79c3-ec8a-45e3-a82d-b591ae901f63" />
   
 12. Once options are set, tap on the home screen (not the widget options) to save the changes
 13. Enjoy!
 
-   NOTE: Be sure to check back for updated versions of [index.js](https://raw.githubusercontent.com/john-cabaj/leftover-lunch-money/refs/tags/v17/index.js)! The widget can also remind you: once a day it
+   NOTE: Be sure to check back for updated versions of [index.js](https://raw.githubusercontent.com/john-cabaj/leftover-lunch-money/refs/tags/v18/index.js)! The widget can also remind you: once a day it
    checks the repo's latest release tag, and when a newer version exists it shows an "Update
    Available!" line at the top of the list. Tapping it copies the new script to
    your clipboard and opens this script in the editor. Just select all, paste,
@@ -58,13 +58,16 @@ Tapping the widget opens the Lunch Money web app in a Scriptable WebView (inside
 
 ## Other images
 ### Home Screen Large
-<img width="539" height="539" alt="IMG_0019" src="https://github.com/user-attachments/assets/4339ca45-377a-4c25-9bf8-43f965bcf83f" />
+<img width="539" height="539" alt="large" src="https://github.com/user-attachments/assets/a1187a39-f915-4eed-a6f3-971ce43238b7" />
 
 ### Home Screen Small
-<img width="253" height="253" alt="IMG_0018" src="https://github.com/user-attachments/assets/c49f39e2-c34e-4098-94b6-5d766d8bfce9" />
+<img width="253" height="253" alt="small" src="https://github.com/user-attachments/assets/79f256a0-63af-4255-ba73-170869ecb025" />
 
 ### Home Screen Medium
-<img width="537" height="249" alt="IMG_0017" src="https://github.com/user-attachments/assets/92a38f9a-4983-4337-9c4f-09a0579b975c" />
+<img width="537" height="249" alt="medium" src="https://github.com/user-attachments/assets/9eabd901-cddd-4edd-989d-b8b8244b8b1e" />
+
+### Home Screen Large Portrait
+<img width="538" height="820" alt="portrait" src="https://github.com/user-attachments/assets/3f5bc8a6-f584-474c-8219-adec0bfccc0b" />
 
 ### Lock Screen Medium
 <img width="417" height="213" alt="IMG_0020" src="https://github.com/user-attachments/assets/f9ae8bf5-933b-40c3-8e1c-2fe1c521faa7" />

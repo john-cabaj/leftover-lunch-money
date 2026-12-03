@@ -37,7 +37,7 @@ const REGIONS = [
   slice('function carryForwardSideList(status, value, prevValue, prevUpdatedAt, now) {', '// GET request against the Lunch Money API:'),
   slice('function periodPathParts(data) {', '// Field of the /summary totals breakdown that feeds the outflow side'),
   slice('const LINE_HEIGHT_FACTOR = 1.15;', 'const LAYOUT_RENDERERS = {'),
-  slice('function listHeightBudget(data, config) {', 'function smallDetailSize(config, fallback) {'),
+  slice('function listHeightBudget(data, config, family) {', 'function smallDetailSize(config, fallback) {'),
 ];
 
 const OBJ = (value) => Object.defineProperty({}, 'x', { value, enumerable: true }).x;
@@ -719,7 +719,8 @@ describe('update tag logic (git tags, not GitHub Releases)', () => {
 //
 // Runs the REAL layout/fit code (FAMILY_LAYOUTS, widgetSizes, the line-height
 // factors, listHeightBudget, rowFitHeight, maxUnreviewedCount) against a stub
-// Device.screenSize() per known iPhone and a Font stub with no .lineHeight, so
+// Device.screenSize() per known iPhone plus the tablet/Duo size cases and a
+// Font stub with no .lineHeight, so
 // the code walks its shipped fallback factors — exactly the runtimes without
 // Font.lineHeight the widget supports. This cannot see WidgetKit pixels, but it
 // locks the calibration knobs the widget-layout skill flags: the device tables,
@@ -733,7 +734,7 @@ describe('update tag logic (git tags, not GitHub Releases)', () => {
 
 const LAYOUT_FNS = [
   'lineHeight', 'monoLineHeight', 'monoRegularLineHeight', 'leanLineHeight',
-  'rowFitHeight', 'listHeightBudget', 'maxUnreviewedCount',
+  'rowFitHeight', 'listHeightBudget', 'maxUnreviewedCount', 'widgetHeight', 'extraLargePortraitHeight',
   'badgeLineHeight', 'hasDeletePending', 'hasBadgeLine', 'hasUpdate', 'smallAmountFont', 'textWidth'
 ];
 const LAYOUT_CONSTS = ['WIDGET_SIZE', 'ACCESSORY_SIZE', 'WIDGET_INNER_WIDTH', 'LIST_COLUMN_WIDTH', 'WIDGET_HEIGHTS', 'FAMILY_LAYOUTS'];
@@ -751,7 +752,7 @@ function layoutFor(screen) {
 }
 
 const DEVICE_HEIGHTS = [...new Set([
-  ...[...INDEX.match(/const SPEC = \(\{([^}]+)\}/s)[1].matchAll(/(\d{3}):/g)].map((m) => +m[1]),
+  ...[...INDEX.match(/const PHONE = \(\{([^}]+)\}/s)[1].matchAll(/(\d{3}):/g)].map((m) => +m[1]),
   ...[...INDEX.match(/const ACCESSORY_SPECS = \{([^}]+)\};/s)[1].matchAll(/(\d{3}):/g)].map((m) => +m[1])
 ])].sort((a, b) => b - a);
 assert.ok(DEVICE_HEIGHTS.length >= 11, 'expected the known iPhone screen heights in index.js');
@@ -760,7 +761,7 @@ assert.ok(DEVICE_HEIGHTS.length >= 11, 'expected the known iPhone screen heights
 // 13 + 1 = 14pt); a Delete Pending badge reserves leanLineHeight(caption) +
 // LIST_BOTTOM_SLACK at the top of the list column.
 const ROW_PITCH = { medium: 14, large: 15, accessoryRectangular: 12 };
-const BADGE_RESERVE = { medium: 16, large: 17, accessoryRectangular: 13 };
+const BADGE_RESERVE = { medium: 16, large: 17, extraLarge: 17, extraLargePortrait: 17, accessoryRectangular: 13 };
 
 const LAYOUT_GROUPS = {
   MAX:    { heights: [932, 926], size: [364, 170, 170, 382], acc: [172, 76, 76], small: 22, budget: { medium: 99, large: 229, accessoryRectangular: 36 }, rows: { medium: [7, 5], large: [15, 14], accessoryRectangular: [3, 1] } },
@@ -786,7 +787,7 @@ const RICH_UPDATE = { ...RICH, deletePendingCount: 0, updateTag: 'v999' };
 // upgrade still carries. It must NOT raise an update notice.
 const RICH_SAME_VERSION = { ...RICH, deletePendingCount: 0, updateTag: srcConst('SCRIPT_VERSION') };
 const LIST_FAMILY = ['medium', 'large', 'accessoryRectangular'];
-const LIST_LAYOUT = { medium: 'review', large: 'overview', accessoryRectangular: 'accessoryRectangular' };
+const LIST_LAYOUT = { medium: 'review', large: 'overview', extraLarge: 'overview', extraLargePortrait: 'overview', accessoryRectangular: 'accessoryRectangular' };
 
 function layoutAt(height) {
   const L = layoutFor({ width: 400, height });
@@ -809,6 +810,86 @@ describe('widget layout (deterministic fit math)', () => {
     }
   });
 
+  test('tablet/Duo size tables resolve additively and leave the iPhone rows untouched', () => {
+    // iPad rows are HIG Canvas values (rendered large, then scaled to Device);
+    // the Duo reuses the iPhone PRO/MAX rows because Apple publishes no sizes.
+    const TABLET_CASES = {
+      678:  { size: [338, 158, 158, 354], acc: [143, 59.67, 59.67] }, // Duo outer (iPhone PRO row)
+      951:  { size: [364, 170, 170, 382], acc: [143, 59.67, 59.67] }, // Duo inner (iPhone Pro Max row)
+      1024: { size: [305.5, 141, 141, 305.5], acc: [157, 72, 72] },
+      1133: { size: [305.5, 141, 141, 305.5], acc: [157, 72, 72] },
+      1080: { size: [320.5, 146, 146, 320.5], acc: [157, 72, 72] },
+      1180: { size: [342, 155, 155, 342], acc: [157, 72, 72] },
+      1112: { size: [327.5, 150, 150, 327.5], acc: [157, 72, 72] },
+      1194: { size: [342, 155, 155, 342], acc: [157, 72, 72] },
+      1210: { size: [342, 155, 155, 342], acc: [157, 72, 72] },
+      1373: { size: [350, 162, 162, 350], acc: [157, 72, 72] },
+      1389: { size: [350, 162, 162, 350], acc: [157, 72, 72] },
+      1366: { size: [378.5, 170, 170, 378.5], acc: [157, 72, 72] },
+      1376: { size: [378.5, 170, 170, 378.5], acc: [157, 72, 72] },
+      1590: { size: [412, 188, 188, 412], acc: [157, 72, 72] }
+    };
+    for (const [height, expected] of Object.entries(TABLET_CASES)) {
+      const L = layoutFor({ width: 400, height: +height });
+      assert.deepEqual(
+        [L.WIDGET_SIZE.width, L.WIDGET_SIZE.small, L.WIDGET_SIZE.medium, L.WIDGET_SIZE.large],
+        expected.size,
+        `${height} widget size`
+      );
+      assert.deepEqual(
+        [L.ACCESSORY_SIZE.rectW, L.ACCESSORY_SIZE.rectH, L.ACCESSORY_SIZE.circular],
+        expected.acc,
+        `${height} accessory`
+      );
+      assert.equal(L.WIDGET_HEIGHTS.review, expected.size[2] + 2, `${height} review height`);
+      assert.equal(L.WIDGET_HEIGHTS.overview, expected.size[3], `${height} overview height`);
+    }
+    // The existing iPhone PRO row must not move when tablet support is added.
+    const L = layoutFor({ width: 400, height: 844 });
+    assert.deepEqual(
+      [L.WIDGET_SIZE.width, L.WIDGET_SIZE.small, L.WIDGET_SIZE.medium, L.WIDGET_SIZE.large],
+      [338, 158, 158, 354]
+    );
+  });
+
+  test('extraLarge and extraLargePortrait use the large overview layout on every width', () => {
+    for (const height of [678, 951, 1024, 1133, 1210, 1366, 1376, 1590]) {
+      const L = layoutFor({ width: 400, height });
+      const large = L.FAMILY_LAYOUTS.large;
+      for (const family of ['extraLarge', 'extraLargePortrait']) {
+        const config = L.FAMILY_LAYOUTS[family];
+        assert.equal(config.layout, 'overview', `${height} ${family}`);
+        assert.deepEqual(config, large, `${height} ${family}`);
+        assert.equal(L.badgeLineHeight(RICH_BADGE, config), L.badgeLineHeight(RICH_BADGE, large), `${height} ${family}`);
+        assert.ok(L.listHeightBudget(RICH, config, family) > 0, `${height} ${family}`);
+      }
+    }
+  });
+
+  test('extraLargePortrait grows its list into the taller 4x6 height', () => {
+    for (const height of [678, 951, 1024, 1133, 1210, 1366, 1376, 1590]) {
+      const L = layoutFor({ width: 400, height });
+      const large = L.FAMILY_LAYOUTS.large;
+      const tall = L.FAMILY_LAYOUTS.extraLargePortrait;
+      const portraitHeight = L.widgetHeight('extraLargePortrait', tall.layout);
+      assert.equal(portraitHeight, L.extraLargePortraitHeight(), `${height} fit height`);
+      assert.ok(portraitHeight > L.WIDGET_SIZE.large, `${height} taller than large`);
+      assert.equal(
+        L.listHeightBudget(RICH, tall, 'extraLargePortrait'),
+        L.listHeightBudget(RICH, large, 'large') + (portraitHeight - L.WIDGET_SIZE.large),
+        `${height} extra budget`
+      );
+      assert.ok(
+        L.maxUnreviewedCount(RICH, tall, 'extraLargePortrait') > L.maxUnreviewedCount(RICH, large, 'large'),
+        `${height} extra rows`
+      );
+      assert.ok(
+        L.maxUnreviewedCount(RICH_BADGE, tall, 'extraLargePortrait') >= L.maxUnreviewedCount(RICH_BADGE, large, 'large'),
+        `${height} extra rows with badge`
+      );
+    }
+  });
+
   test('row pitches match the device-verified pitch and the fallback factors', () => {
     const { L } = layoutAt(844);
     assert.equal(L.monoRegularLineHeight(11), 13);
@@ -827,10 +908,10 @@ describe('widget layout (deterministic fit math)', () => {
       const { L, group } = layoutAt(height);
       for (const family of LIST_FAMILY) {
         const cfg = L.FAMILY_LAYOUTS[family];
-        assert.equal(L.listHeightBudget(RICH, cfg), group.budget[family], `${height} ${family}`);
+        assert.equal(L.listHeightBudget(RICH, cfg, family), group.budget[family], `${height} ${family}`);
         assert.equal(L.badgeLineHeight(RICH, cfg), 0, `${height} ${family} no badge`);
         assert.equal(L.badgeLineHeight(RICH_BADGE, cfg), BADGE_RESERVE[family], `${height} ${family} reserve`);
-        assert.equal(L.listHeightBudget(RICH_BADGE, cfg), group.budget[family] - BADGE_RESERVE[family], `${height} ${family} badge budget`);
+        assert.equal(L.listHeightBudget(RICH_BADGE, cfg, family), group.budget[family] - BADGE_RESERVE[family], `${height} ${family} badge budget`);
       }
     }
   });
@@ -840,8 +921,8 @@ describe('widget layout (deterministic fit math)', () => {
       const { L, group } = layoutAt(height);
       for (const family of LIST_FAMILY) {
         const cfg = L.FAMILY_LAYOUTS[family];
-        assert.equal(L.maxUnreviewedCount(RICH, cfg), group.rows[family][0], `${height} ${family} no badge`);
-        assert.equal(L.maxUnreviewedCount(RICH_BADGE, cfg), group.rows[family][1], `${height} ${family} badge`);
+        assert.equal(L.maxUnreviewedCount(RICH, cfg, family), group.rows[family][0], `${height} ${family} no badge`);
+        assert.equal(L.maxUnreviewedCount(RICH_BADGE, cfg, family), group.rows[family][1], `${height} ${family} badge`);
         assert.equal(group.rows[family][0], Math.floor(group.budget[family] / ROW_PITCH[family]));
         assert.equal(group.rows[family][1], Math.floor((group.budget[family] - BADGE_RESERVE[family]) / ROW_PITCH[family]));
       }
@@ -855,8 +936,8 @@ describe('widget layout (deterministic fit math)', () => {
         const cfg = L.FAMILY_LAYOUTS[family];
         const pitch = L.rowFitHeight(cfg);
         for (const data of [RICH, RICH_BADGE]) {
-          const rows = L.maxUnreviewedCount(data, cfg);
-          const budget = L.listHeightBudget(data, cfg);
+          const rows = L.maxUnreviewedCount(data, cfg, family);
+          const budget = L.listHeightBudget(data, cfg, family);
           assert.ok(rows * pitch <= budget, `${height} ${family} ${data.deletePendingCount ? 'badge' : 'plain'}: ${rows}×${pitch} > ${budget}`);
         }
       }
@@ -898,8 +979,8 @@ describe('widget layout (deterministic fit math)', () => {
     const { L } = layoutAt(844);
     const cfg = L.FAMILY_LAYOUTS.medium;
     const two = { ...RICH, unreviewed: RICH.unreviewed.slice(0, 2) };
-    assert.equal(L.maxUnreviewedCount(two, cfg), 2);
-    assert.equal(L.maxUnreviewedCount({ ...two, deletePendingCount: 3 }, cfg), 2);
+    assert.equal(L.maxUnreviewedCount(two, cfg, 'medium'), 2);
+    assert.equal(L.maxUnreviewedCount({ ...two, deletePendingCount: 3 }, cfg, 'medium'), 2);
   });
 
   test('small widget amount font: the largest size that fits width AND the three-rows budget', () => {

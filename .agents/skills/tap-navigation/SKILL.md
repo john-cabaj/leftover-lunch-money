@@ -34,7 +34,7 @@ The transactions toolbar's quick search bar (the free-text box above the table) 
 
 ### Budget (Inflow / Outflow / Leftover)
 
-Tapping Inflow / Outflow / Leftover opens Lunch Money's budget section for the period. Budget deep-links by period start date: a monthly period anchors on the year/month (`https://my.lunchmoney.app/budget/YYYY/MM/`), and a custom period that doesn't start on the 1st adds its start day (`https://my.lunchmoney.app/budget/YYYY/MM/DD`). The small (stacked) widget and the extraLarge breakdown use this budget target too. On the small widget it is the widget's SINGLE tap target: Scriptable only honors element urls (stacks/text) in medium and large widgets — a small widget opens whatever `widget.url` holds no matter where it is tapped — so the delete-pending label and the metrics never carry their own urls there (they would be dead), and the whole small widget opens Budget.
+Tapping Inflow / Outflow / Leftover opens Lunch Money's budget section for the period. Budget deep-links by period start date: a monthly period anchors on the year/month (`https://my.lunchmoney.app/budget/YYYY/MM/`), and a custom period that doesn't start on the 1st adds its start day (`https://my.lunchmoney.app/budget/YYYY/MM/DD`). The small (stacked) widget and the overview metric row (large / extraLarge / extraLargePortrait) use this budget target too. On the small widget it is the widget's SINGLE tap target: Scriptable only honors element urls (stacks/text) in medium and large widgets — a small widget opens whatever `widget.url` holds no matter where it is tapped — so the delete-pending label and the metrics never carry their own urls there (they would be dead), and the whole small widget opens Budget.
 
 ### Unreviewed list
 
