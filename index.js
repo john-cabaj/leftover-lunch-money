@@ -2096,16 +2096,33 @@ function addBadgeLine(parent, data, config, opts = {}) {
 function addMetricRow(parent, data, config) {
   const row = parent.addStack();
   row.layoutHorizontally();
-  // Leftover sits between Inflow and Outflow in this split layout — an order
-  // that differs from the METRICS table (see OVERVIEW_METRIC_ORDER).
-  for (const id of OVERVIEW_METRIC_ORDER) {
-    addMetricColumn(row, getMetric(id), data, config);
-  }
+  // Zero the inter-column spacing so each column is exactly a third of the inner
+  // width — the same width the fit below assumes.
+  row.spacing = 0;
+  // One shared amount size for all three columns. Beyond choosing the size that
+  // fits the widest value, every amount is padded — with non-breaking spaces so
+  // WidgetKit can't trim them — to the widest character count and kept centered.
+  // Equal-length monospaced strings render at equal width, so if WidgetKit still
+  // shrinks-to-fit a few points, it shrinks Inflow / Leftover / Outflow by the
+  // SAME factor: one shared visible size instead of only the longer leftover
+  // shrinking while the shorter two stay full size.
+  const values = OVERVIEW_METRIC_ORDER.map((id) => getMetric(id).value(data));
+  const texts = values.map((v) => formatMoney(v));
+  const widest = Math.max(...texts.map((t) => t.length));
+  const columnWidth = WIDGET_INNER_WIDTH / OVERVIEW_METRIC_ORDER.length;
+  const fitSize = Math.max(1, Math.floor(columnWidth / (widest * MONO_GLYPH_WIDTH)));
+  const amountSize = Math.min(config.amount, fitSize);
+  OVERVIEW_METRIC_ORDER.forEach((id, i) => {
+    const pad = widest - texts[i].length;
+    const lead = Math.floor(pad / 2);
+    const text = "\u00A0".repeat(lead) + texts[i] + "\u00A0".repeat(pad - lead);
+    addMetricColumn(row, getMetric(id), data, config, amountSize, text);
+  });
   return row;
 }
 
 // One metric column; layoutWeight divides the row equally so it scales across sizes
-function addMetricColumn(parentRow, metric, data, config) {
+function addMetricColumn(parentRow, metric, data, config, amountSize, amountText) {
   const col = parentRow.addStack();
   col.layoutVertically();
   col.layoutWeight = 1;
@@ -2113,7 +2130,7 @@ function addMetricColumn(parentRow, metric, data, config) {
   addCaption(col, metric.label, config.caption);
   // Leftover colors by sign (no color set) at full opacity, other metrics stay
   // white and dimmed as supporting detail
-  addAmount(col, metric.value(data), { size: config.amount, color: metric.color, opacity: metric.opacity });
+  addAmount(col, metric.value(data), { size: amountSize || config.amount, color: metric.color, opacity: metric.opacity, text: amountText });
 }
 
 // The unreviewed transactions column shared by the medium (review), large
@@ -2543,12 +2560,11 @@ function addCaption(parent, text, size, alignLeft, stretch) {
 // estimating glyph widths. The small layout right-aligns instead, which lines
 // up the cents since every amount shares a two-digit fraction.
 function addAmount(parent, value, opts = {}) {
-  // Left-aligned rows pad every amount to the widest figure's length so the
-  // lines come out equal length and, in a monospace font, end on the same
-  // right edge (see metricColumnWidth).
-  const text = opts.alignLeft && opts.minWidth
-    ? formatMoney(value).padStart(MAX_MONEY.length)
-    : formatMoney(value);
+  const text = opts.text != null
+    ? opts.text
+    : opts.alignLeft && opts.minWidth
+      ? formatMoney(value).padStart(MAX_MONEY.length)
+      : formatMoney(value);
   const { row, label } = addTextRow(parent, text, {
     font: monoBoldFont(opts.size),
     color: opts.color || (value < 0 ? lossRed : regularColor),
