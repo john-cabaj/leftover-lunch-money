@@ -4,6 +4,10 @@ All notable changes to this widget. Releases follow the repo's `refs/tags/vN`
 tags; commit messages use conventional prefixes (`fix:`, `feat:`, `refactor:`,
 `style:`, `docs:`).
 
+## v19 — 2026-12-15
+
+- `fix`: right-justify medium widget amounts with decimal alignment, small widget preserved
+
 ## v18 — 2026-12-02
 
 - `feat`: add best-effort iPhone Duo and iPad widget support. `extraLarge` and `extraLargePortrait` both use the large overview config (Inflow / Leftover / Outflow, then unreviewed transactions) so iPad and Duo match the iPhone layout. iPad container sizes use the HIG Canvas column (iPadOS renders at canvas size, then scales down) and include the M4/M5 default rows HIG omits; the Duo reuses the iPhone PRO/MAX rows because Apple publishes no Duo widget dimensions. The existing iPhone size rows are unchanged.
