@@ -1086,11 +1086,11 @@ function summaryParams(range, withOccurrences) {
 }
 
 // Best-effort /summary for the period adjacent to the selected one — the next
-// period for `previous`, the previous period for `current`. There is no
-// per-category rollover field in the API, so the balance a category carries
-// into or out of the selected period is how the math tells rollover from
-// non-rollover rows apart. A failed or non-aligned answer returns null and
-// leaves the selected period's own carryovers as the only evidence.
+// period for `previous`, the previous period for `current`. Per-category
+// rollover settings are now available via the `rollover_option` field in
+// `/categories`, so the carryover inference from summaries is supplementary.
+// A failed or non-aligned answer returns null and leaves the selected period's
+// own carryovers as the only evidence for categories without explicit metadata.
 async function fetchAdjacentSummary(range, settings) {
   const target = parseIsoDate(SHOW_PREVIOUS_PERIOD ? range.end_date : range.start_date);
   target.setDate(target.getDate() + (SHOW_PREVIOUS_PERIOD ? 1 : -1));
@@ -1424,11 +1424,11 @@ function entryActivity(totals) {
 }
 
 // A category carries funds forward when its available balance exceeds what
-// this period's budget and activity alone would leave. /categories does not
-// expose per-category rollover settings, so the selected and adjacent-period
-// summaries together reveal which categories keep their unspent budget: the
-// selected summary shows balances carried in, the adjacent one shows balances
-// carried out.
+// this period's budget and activity alone would leave. Per-category rollover
+// settings are now available via the `rollover_option` field in `/categories`,
+// with carryover from summaries as supplementary evidence for categories lacking
+// explicit metadata. The selected summary shows balances carried in, the adjacent
+// one shows balances carried out.
 function carryoverIds(summary, adjacentSummary) {
   const ids = {};
   const read = (source) => {
