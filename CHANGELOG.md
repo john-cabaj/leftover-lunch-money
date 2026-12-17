@@ -4,6 +4,12 @@ All notable changes to this widget. Releases follow the repo's `refs/tags/vN`
 tags; commit messages use conventional prefixes (`fix:`, `feat:`, `refactor:`,
 `style:`, `docs:`).
 
+## v20 — 2026-12-16
+
+- `fix`: right-align the medium widget's Inflow, Outflow, and Leftover figures with decimal alignment by padding every amount to the widest signed string (including the minus sign), so negative leftovers line up with positives. The metrics section keeps its 30pt font and fixed column reserve, and the unreviewed list keeps the same width and position.
+- `fix`: fit the overview (large / extra-large / iPad / Duo) metric columns with a fixed per-device font sized to the widest signed figure and equal-width NBSP-padded cells, so a negative leftover like `-$25,000.00` no longer truncates without v19's data-dependent font sizing.
+- `docs`: `SCRIPT_VERSION` bumped to v20; README install links point at the v20 tag.
+
 ## v19 — 2026-12-15
 
 - `fix`: right-justify medium widget amounts with decimal alignment, small widget preserved
