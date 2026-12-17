@@ -80,6 +80,7 @@ function buildContext(screen) {
     Script: OBJ({ name: () => 'index' }),
     MAX_MONEY: OBJ(MAX_MONEY),
     MAX_NEGATIVE_MONEY: OBJ(MAX_NEGATIVE_MONEY),
+    OVERVIEW_METRIC_ORDER: OBJ(['inflow', 'leftover', 'outflow']),
     FONT_NAME: OBJ(srcConst('FONT_NAME')),
     MONO_FONT_NAME: OBJ(srcConst('MONO_FONT_NAME')),
     MONO_FONT_BOLD: OBJ(srcConst('MONO_FONT_BOLD')),
@@ -737,7 +738,7 @@ describe('update tag logic (git tags, not GitHub Releases)', () => {
 const LAYOUT_FNS = [
   'lineHeight', 'monoLineHeight', 'monoRegularLineHeight', 'leanLineHeight',
   'rowFitHeight', 'listHeightBudget', 'maxUnreviewedCount', 'widgetHeight', 'extraLargePortraitHeight',
-  'badgeLineHeight', 'hasDeletePending', 'hasBadgeLine', 'hasUpdate', 'smallAmountFont', 'textWidth'
+  'badgeLineHeight', 'hasDeletePending', 'hasBadgeLine', 'hasUpdate', 'smallAmountFont', 'overviewAmountFont', 'textWidth'
 ];
 const LAYOUT_CONSTS = ['WIDGET_SIZE', 'ACCESSORY_SIZE', 'WIDGET_INNER_WIDTH', 'LIST_COLUMN_WIDTH', 'WIDGET_HEIGHTS', 'FAMILY_LAYOUTS'];
 
@@ -996,6 +997,26 @@ describe('widget layout (deterministic fit math)', () => {
       assert.ok(L.textWidth(MAX_NEGATIVE_MONEY, size) <= reserve, `${height} signed figure fits the column reserve`);
       assert.ok(reserve - L.textWidth(MAX_NEGATIVE_MONEY, size) > 0, `${height} trailing gap remains`);
       assert.ok(L.textWidth(MAX_MONEY, size) < reserve, `${height} positive figure fits the column reserve`);
+    }
+  });
+
+  test('overview metric font is fixed per device and fits the widest signed figure', () => {
+    for (const height of DEVICE_HEIGHTS) {
+      const { L } = layoutAt(height);
+      const size = L.overviewAmountFont(30);
+      for (const family of ['large', 'extraLarge', 'extraLargePortrait']) {
+        assert.equal(L.FAMILY_LAYOUTS[family].amount, 30, `${height} ${family} keeps 30pt row-height budget`);
+        assert.equal(L.overviewAmountFont(L.FAMILY_LAYOUTS[family].amount), size, `${height} ${family} fixed overview size`);
+      }
+      assert.ok(size >= 1 && size <= 30, `${height} overview size ${size}`);
+      const columnWidth = L.WIDGET_INNER_WIDTH / 3;
+      // The padded widest signed string must fit the column without scaling.
+      assert.ok(L.textWidth(MAX_NEGATIVE_MONEY, size) <= columnWidth + 1e-9, `${height} signed figure fits column`);
+      assert.ok(
+        size === 30 || L.textWidth(MAX_NEGATIVE_MONEY, size + 1) > columnWidth,
+        `${height} overview size is the largest fitting size`
+      );
+      assert.equal(L.overviewAmountFont(10), Math.min(10, size));
     }
   });
 

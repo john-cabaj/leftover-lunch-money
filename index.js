@@ -640,6 +640,18 @@ function smallAmountFont() {
 
 const smallLayout = { layout: "stacked", caption: SMALL_CAPTION, amount: smallAmountFont(), topPad: 10 };
 
+// Overview metrics sit in three equal columns (row spacing zeroed in addMetricRow).
+// Derive one fixed display size per device from the widest signed metric figure —
+// never from the current values — so every figure fits its column without
+// WidgetKit truncating a longer negative leftover. config.amount remains the
+// vertical row-height budget, so list row counts stay unchanged.
+function overviewAmountFont(maxSize) {
+  const columnWidth = WIDGET_INNER_WIDTH / OVERVIEW_METRIC_ORDER.length;
+  const widest = Math.max(MAX_MONEY.length, MAX_NEGATIVE_MONEY.length);
+  const fit = Math.floor(columnWidth / (widest * MONO_GLYPH_WIDTH));
+  return Math.max(1, Math.min(maxSize, fit));
+}
+
 // extraLarge (iPad wide) and extraLargePortrait (the tall 4x6 iOS 27 family)
 // both use the large overview layout: Inflow / Leftover / Outflow, then the
 // unreviewed transactions. They reuse the large text sizes rather than the
@@ -2098,16 +2110,28 @@ function addBadgeLine(parent, data, config, opts = {}) {
 function addMetricRow(parent, data, config) {
   const row = parent.addStack();
   row.layoutHorizontally();
-  // Leftover sits between Inflow and Outflow in this split layout — an order
-  // that differs from the METRICS table (see OVERVIEW_METRIC_ORDER).
-  for (const id of OVERVIEW_METRIC_ORDER) {
-    addMetricColumn(row, getMetric(id), data, config);
-  }
+  // Zero the inter-column spacing so each column is exactly a third of the inner
+  // width — the width overviewAmountFont fits the padded figures to.
+  row.spacing = 0;
+  // Pad every figure to the widest signed string with non-breaking spaces (so
+  // WidgetKit can't trim them). Equal-length monospaced text gives the three
+  // fixed-width columns identical intrinsic widths, keeping them equal and
+  // letting the fixed per-device font fit without truncation.
+  const padChars = Math.max(MAX_MONEY.length, MAX_NEGATIVE_MONEY.length);
+  const amountSize = overviewAmountFont(config.amount);
+  OVERVIEW_METRIC_ORDER.forEach((id) => {
+    const metric = getMetric(id);
+    const text = formatMoney(metric.value(data));
+    const pad = Math.max(0, padChars - text.length);
+    const lead = Math.floor(pad / 2);
+    const amountText = "\u00A0".repeat(lead) + text + "\u00A0".repeat(pad - lead);
+    addMetricColumn(row, metric, data, config, amountSize, amountText);
+  });
   return row;
 }
 
 // One metric column; layoutWeight divides the row equally so it scales across sizes
-function addMetricColumn(parentRow, metric, data, config) {
+function addMetricColumn(parentRow, metric, data, config, amountSize, amountText) {
   const col = parentRow.addStack();
   col.layoutVertically();
   col.layoutWeight = 1;
@@ -2115,7 +2139,7 @@ function addMetricColumn(parentRow, metric, data, config) {
   addCaption(col, metric.label, config.caption);
   // Leftover colors by sign (no color set) at full opacity, other metrics stay
   // white and dimmed as supporting detail
-  addAmount(col, metric.value(data), { size: config.amount, color: metric.color, opacity: metric.opacity });
+  addAmount(col, metric.value(data), { size: amountSize, color: metric.color, opacity: metric.opacity, text: amountText });
 }
 
 // The unreviewed transactions column shared by the medium (review), large
@@ -2548,9 +2572,11 @@ function addCaption(parent, text, size, alignLeft, stretch) {
 // right-aligns instead, which lines up the cents since every amount shares a
 // two-digit fraction.
 function addAmount(parent, value, opts = {}) {
-  const text = opts.alignLeft && opts.minWidth
-    ? formatMoney(value).padStart(Math.max(MAX_MONEY.length, MAX_NEGATIVE_MONEY.length))
-    : formatMoney(value);
+  const text = opts.text != null
+    ? opts.text
+    : opts.alignLeft && opts.minWidth
+      ? formatMoney(value).padStart(Math.max(MAX_MONEY.length, MAX_NEGATIVE_MONEY.length))
+      : formatMoney(value);
   const { row, label } = addTextRow(parent, text, {
     font: monoBoldFont(opts.size),
     color: opts.color || (value < 0 ? lossRed : regularColor),

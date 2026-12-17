@@ -232,6 +232,7 @@
         "monoRegularLineHeight",
         "OVERVIEW_GAP",
         "OVERVIEW_METRIC_ORDER",
+        "overviewAmountFont",
         "pad",
         "PADDING_Y",
         "payeeMax",
