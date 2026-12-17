@@ -68,11 +68,11 @@ Update-notice rules — the widget learns about new releases from the repo's git
 
 ## Layout Conventions
 
-Layout and sizing rules — `FAMILY_LAYOUTS`, padding/gaps, title centering, Delete Pending badge rendering, row-fit math, and calibration knobs — live in the `widget-layout` skill; load it before touching `renderWidget`, `addTextRow`, `rowFitHeight`, `widgetSizes`, `listHeightBudget`, or any family/size constant. These four invariants hold no matter what:
+Layout and sizing rules — `FAMILY_LAYOUTS`, padding/gaps, title centering, Delete Pending badge rendering, row-fit math, and calibration knobs — live in the `widget-layout` skill; load it before touching `renderWidget`, `addTextRow`, `rowFitHeight`, `widgetSizes`, `listHeightBudget`, or any family/size constant. These invariants hold no matter what:
 
 - Layout gaps are named constants (`REVIEW_GAP`, `OVERVIEW_GAP`, `LIST_BODY_GAP`) used in BOTH the renderers and `listHeightBudget` — always update both sites together
 - Keep every size/measurement a named constant; row budgets derive from the real widget container size so lists never overflow
-- `FAMILY_LAYOUTS` uses one `amount` size for all three money rows; don't reintroduce per-metric-size duplication
+- `FAMILY_LAYOUTS` uses one `amount` size for all three money rows; don't reintroduce per-metric-size duplication. Keep fonts fixed per layout/device, never sized from current values. Scriptable `layoutWeight` only divides leftover space and flexible spacers count toward intrinsic width — right-align within a fixed column with fixed spacers or monospaced padding, never a flexible spacer that can widen the column and squeeze the list
 - The iPhone rows in `widgetSizes()` are the verified baseline; iPad/Duo rows live in the separate tablet table. iPad uses HIG Canvas sizes (rendered large, then scaled down), and the Duo reuses the iPhone PRO/MAX rows. `extraLarge` and `extraLargePortrait` both use the large overview config (three columns + unreviewed list) so iPad and Duo match the iPhone despite their size differences. `extraLargePortrait` resolves its row budget via `widgetHeight()` with an explicit 6/4 grid fallback so its list fills the taller widget; iPad `extraLarge` keeps the large height because the extra-large canvas is only wider. Add tablet/Duo support additively instead of retuning the iPhone rows.
 
 ## Security Rules
@@ -115,4 +115,4 @@ When the user asks to finalize, cut, or release a version (`vN`) — or names th
 
 - Load the `finalize-release` skill first (`.agents/skills/finalize-release/SKILL.md`). If your tool does not auto-load skills from `.agents/skills/`, read that file directly and follow it verbatim. Domain skills live alongside it.
 - Complete all five steps (simplify, cross-check, comment cleanup, verify, changelog) plus "Establish the baseline". The pass is SCOPED to the areas changed since the last release tag — the skill's Step 0 derives that scope from the diff and names the areas; run `node tools/release-scope.mjs` to get that scope instead of eyeballing the diff. A release that changes one area reviews only that area, and only that area's domain skill is loaded. If the pass reaches into another area, load that area's skill then. Step 5 (the changelog) and the baseline stay global, because they describe the release as a whole.
-- Only after the full pass: commit, then create/move the `vN` tag, and confirm `CHANGELOG.md` has the matching `## vN` entry (the pre-commit hook enforces the entry). `node tools/check-release.mjs --tag vN` checks the release's hygiene before the tag is created.
+- Only after the full pass: make one release commit containing the `CHANGELOG.md` entry, the `SCRIPT_VERSION` bump, and README install-link updates, run `node tools/check-release.mjs --tag vN`, then tag that commit `vN` locally (never push). The changelog, bump, and links must travel together in the tagged commit.

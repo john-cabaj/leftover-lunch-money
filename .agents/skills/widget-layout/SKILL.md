@@ -43,6 +43,10 @@ The medium review list and the row-fit function must stay in lockstep: `addTrans
 
 Inner widths come from `WIDGET_INNER_WIDTH` (container width minus the 10pt side padding). The medium review split uses `METRICS_WEIGHT`/`LIST_WEIGHT` (31/69 — layoutWeight units summing to 100) and `LIST_COLUMN_WIDTH` for the list column.
 
+Scriptable layout constraints: `layoutWeight` only divides leftover space (intrinsic widths win), and flexible spacers add to intrinsic width. A flexible spacer in a metric row can therefore widen that column, squeeze the sibling list, and pull values toward the middle. Right-align within a fixed column with fixed spacers or monospaced padding, and keep fonts fixed per config/device — never derive font size from current values.
+
+The overview row (`addMetricRow`) keeps all three columns centered at the fixed `config.amount` — never data-size or NBSP-pad them. The medium metrics reserve is `textWidth(MAX_MONEY, amount) + METRIC_LIST_GAP`; `addAmount` pads every figure to `MAX_NEGATIVE_MONEY.length` (`-$99,999.00`, 11 chars including the minus sign) so positives and negatives share one right edge and decimals align without changing the section width, 30pt font, or list position.
+
 Secondary text derives from one size source, `detailFontSize(config[, fallback])`; `timestampFont` and the failed-unreviewed hint subtract from it, so a size tweak lands everywhere.
 
 ## Verification and calibration

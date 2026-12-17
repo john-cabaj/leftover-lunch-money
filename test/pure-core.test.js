@@ -60,6 +60,7 @@ function srcConst(name) {
 const MONEY_CONTEXT = vm.createContext({ ...BASE_GLOBALS });
 new vm.Script(slice('function formatMoney(value) {', '/****************************************************\n             STORAGE\n*****************************************************/')).runInContext(MONEY_CONTEXT);
 const MAX_MONEY = vm.runInContext('formatMoney(99999)', MONEY_CONTEXT);
+const MAX_NEGATIVE_MONEY = vm.runInContext('formatMoney(-99999)', MONEY_CONTEXT);
 
 // One fresh VM context per (virtual) device screen. The layout regions resolve
 // container sizes from Device.screenSize() and line heights from Font.lineHeight;
@@ -78,6 +79,7 @@ function buildContext(screen) {
     SCRIPT_VERSION: OBJ(srcConst('SCRIPT_VERSION')),
     Script: OBJ({ name: () => 'index' }),
     MAX_MONEY: OBJ(MAX_MONEY),
+    MAX_NEGATIVE_MONEY: OBJ(MAX_NEGATIVE_MONEY),
     FONT_NAME: OBJ(srcConst('FONT_NAME')),
     MONO_FONT_NAME: OBJ(srcConst('MONO_FONT_NAME')),
     MONO_FONT_BOLD: OBJ(srcConst('MONO_FONT_BOLD')),
@@ -981,6 +983,20 @@ describe('widget layout (deterministic fit math)', () => {
     const two = { ...RICH, unreviewed: RICH.unreviewed.slice(0, 2) };
     assert.equal(L.maxUnreviewedCount(two, cfg, 'medium'), 2);
     assert.equal(L.maxUnreviewedCount({ ...two, deletePendingCount: 3 }, cfg, 'medium'), 2);
+  });
+
+  test('medium metrics right-align signed figures inside the column width', () => {
+    for (const height of DEVICE_HEIGHTS) {
+      const { L } = layoutAt(height);
+      const size = L.FAMILY_LAYOUTS.medium.amount;
+      assert.equal(size, 30, `${height} keeps the 30pt medium font`);
+      const reserve = L.textWidth(MAX_MONEY, size) + srcConst('METRIC_LIST_GAP');
+      const signedPad = Math.max(MAX_MONEY.length, MAX_NEGATIVE_MONEY.length);
+      assert.equal(signedPad, 11, `${height} reserves the minus sign`);
+      assert.ok(L.textWidth(MAX_NEGATIVE_MONEY, size) <= reserve, `${height} signed figure fits the column reserve`);
+      assert.ok(reserve - L.textWidth(MAX_NEGATIVE_MONEY, size) > 0, `${height} trailing gap remains`);
+      assert.ok(L.textWidth(MAX_MONEY, size) < reserve, `${height} positive figure fits the column reserve`);
+    }
   });
 
   test('small widget amount font: the largest size that fits width AND the three-rows budget', () => {

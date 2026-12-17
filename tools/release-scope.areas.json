@@ -213,6 +213,7 @@
         "LOSS_RED",
         "lossRed",
         "MAX_MONEY",
+        "MAX_NEGATIVE_MONEY",
         "MAX_SIGNED_MONEY",
         "maxUnreviewedCount",
         "measureLineHeight",

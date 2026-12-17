@@ -148,14 +148,17 @@ function getMetric(id) { return METRICS.find((m) => m.id === id); }
 // this order — Leftover sits between Inflow and Outflow, unlike METRICS.
 const OVERVIEW_METRIC_ORDER = ["inflow", "leftover", "outflow"];
 
-// Widest monetary strings the layout budgets around: the 10-char figure every
-// amount pads/right-justifies to, and the signed worst case a transaction row
-// reserves next to its payee. Both come from the formatter itself, so neither
-// can drift from how amounts are actually written. DECLARED UP HERE because
-// (a) the small layout's amount font derives from MAX_MONEY's width, and (b)
-// the payee budget for the medium list needs the signed worst case.
+// Reference monetary strings the layout budgets around: MAX_MONEY sizes the
+// small amount font and the medium metrics column reserve, MAX_NEGATIVE_MONEY
+// is the widest signed metric figure (and the pad width for right-aligned
+// metrics), and MAX_SIGNED_MONEY is the signed worst case a transaction row
+// reserves next to its payee. All come from the formatter itself, so none can
+// drift from how amounts are actually written. DECLARED UP HERE because
+// (a) the small amount font and medium metrics reserve derive from
+// MAX_MONEY's width, and (b) the medium payee budget needs MAX_SIGNED_MONEY.
 // (formatMoney is a hoisted function, so calling it during module init is fine.)
 const MAX_MONEY = formatMoney(99999);
+const MAX_NEGATIVE_MONEY = formatMoney(-99999);
 const MAX_SIGNED_MONEY = "+" + formatMoney(999999.99);
 
 // --------------------------------------------------------------------------
@@ -1086,11 +1089,11 @@ function summaryParams(range, withOccurrences) {
 }
 
 // Best-effort /summary for the period adjacent to the selected one — the next
-// period for `previous`, the previous period for `current`. Per-category
-// rollover settings are now available via the `rollover_option` field in
-// `/categories`, so the carryover inference from summaries is supplementary.
+// period for `previous`, the previous period for `current`. The `rollover_option`
+// field in `/categories` can mark a category `same category` directly; summary
+// carryover remains the evidence for every category without that explicit mark.
 // A failed or non-aligned answer returns null and leaves the selected period's
-// own carryovers as the only evidence for categories without explicit metadata.
+// own carryovers as the only evidence.
 async function fetchAdjacentSummary(range, settings) {
   const target = parseIsoDate(SHOW_PREVIOUS_PERIOD ? range.end_date : range.start_date);
   target.setDate(target.getDate() + (SHOW_PREVIOUS_PERIOD ? 1 : -1));
@@ -1424,11 +1427,10 @@ function entryActivity(totals) {
 }
 
 // A category carries funds forward when its available balance exceeds what
-// this period's budget and activity alone would leave. Per-category rollover
-// settings are now available via the `rollover_option` field in `/categories`,
-// with carryover from summaries as supplementary evidence for categories lacking
-// explicit metadata. The selected summary shows balances carried in, the adjacent
-// one shows balances carried out.
+// this period's budget and activity alone would leave. The `rollover_option`
+// field in `/categories` marks `same category` directly in shapeBudgetRow;
+// these summary carryovers supply the rollover signal otherwise. The selected
+// summary shows balances carried in, the adjacent one shows balances carried out.
 function carryoverIds(summary, adjacentSummary) {
   const ids = {};
   const read = (source) => {
@@ -2096,33 +2098,16 @@ function addBadgeLine(parent, data, config, opts = {}) {
 function addMetricRow(parent, data, config) {
   const row = parent.addStack();
   row.layoutHorizontally();
-  // Zero the inter-column spacing so each column is exactly a third of the inner
-  // width — the same width the fit below assumes.
-  row.spacing = 0;
-  // One shared amount size for all three columns. Beyond choosing the size that
-  // fits the widest value, every amount is padded — with non-breaking spaces so
-  // WidgetKit can't trim them — to the widest character count and kept centered.
-  // Equal-length monospaced strings render at equal width, so if WidgetKit still
-  // shrinks-to-fit a few points, it shrinks Inflow / Leftover / Outflow by the
-  // SAME factor: one shared visible size instead of only the longer leftover
-  // shrinking while the shorter two stay full size.
-  const values = OVERVIEW_METRIC_ORDER.map((id) => getMetric(id).value(data));
-  const texts = values.map((v) => formatMoney(v));
-  const widest = Math.max(...texts.map((t) => t.length));
-  const columnWidth = WIDGET_INNER_WIDTH / OVERVIEW_METRIC_ORDER.length;
-  const fitSize = Math.max(1, Math.floor(columnWidth / (widest * MONO_GLYPH_WIDTH)));
-  const amountSize = Math.min(config.amount, fitSize);
-  OVERVIEW_METRIC_ORDER.forEach((id, i) => {
-    const pad = widest - texts[i].length;
-    const lead = Math.floor(pad / 2);
-    const text = "\u00A0".repeat(lead) + texts[i] + "\u00A0".repeat(pad - lead);
-    addMetricColumn(row, getMetric(id), data, config, amountSize, text);
-  });
+  // Leftover sits between Inflow and Outflow in this split layout — an order
+  // that differs from the METRICS table (see OVERVIEW_METRIC_ORDER).
+  for (const id of OVERVIEW_METRIC_ORDER) {
+    addMetricColumn(row, getMetric(id), data, config);
+  }
   return row;
 }
 
 // One metric column; layoutWeight divides the row equally so it scales across sizes
-function addMetricColumn(parentRow, metric, data, config, amountSize, amountText) {
+function addMetricColumn(parentRow, metric, data, config) {
   const col = parentRow.addStack();
   col.layoutVertically();
   col.layoutWeight = 1;
@@ -2130,7 +2115,7 @@ function addMetricColumn(parentRow, metric, data, config, amountSize, amountText
   addCaption(col, metric.label, config.caption);
   // Leftover colors by sign (no color set) at full opacity, other metrics stay
   // white and dimmed as supporting detail
-  addAmount(col, metric.value(data), { size: amountSize || config.amount, color: metric.color, opacity: metric.opacity, text: amountText });
+  addAmount(col, metric.value(data), { size: config.amount, color: metric.color, opacity: metric.opacity });
 }
 
 // The unreviewed transactions column shared by the medium (review), large
@@ -2554,17 +2539,18 @@ function addCaption(parent, text, size, alignLeft, stretch) {
 // when positive) unless a color override is given.
 // Centered unless alignLeft or alignRight is set. A minWidth (points) reserves
 // fixed room for the row so the column width stays stable across amounts. In
-// the medium layout every amount is left-padded to the same character count,
-// so the lines are equal length and, in a monospace font, end on the same
-// right edge: the values right-justify and the cents line up without
-// estimating glyph widths. The small layout right-aligns instead, which lines
-// up the cents since every amount shares a two-digit fraction.
+// the medium layout every amount is left-padded to the widest signed string
+// (11 chars including the minus sign), so positives and negatives are equal
+// length and, in a monospace font, end on the same right edge: the values
+// right-justify and the cents line up without estimating glyph widths. The
+// pad stays within the fixed column reserve (MAX_MONEY width + gap), so the
+// list position and font size do not change with the figures. The small layout
+// right-aligns instead, which lines up the cents since every amount shares a
+// two-digit fraction.
 function addAmount(parent, value, opts = {}) {
-  const text = opts.text != null
-    ? opts.text
-    : opts.alignLeft && opts.minWidth
-      ? formatMoney(value).padStart(MAX_MONEY.length)
-      : formatMoney(value);
+  const text = opts.alignLeft && opts.minWidth
+    ? formatMoney(value).padStart(Math.max(MAX_MONEY.length, MAX_NEGATIVE_MONEY.length))
+    : formatMoney(value);
   const { row, label } = addTextRow(parent, text, {
     font: monoBoldFont(opts.size),
     color: opts.color || (value < 0 ? lossRed : regularColor),

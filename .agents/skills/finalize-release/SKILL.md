@@ -85,22 +85,11 @@ Say the scope out loud before working (which areas are in, which are out). The u
 
 When verification passes:
 
-- Commit the finalized changes with a conventional prefix per Git Workflow (write concise messages; never push). The CHANGELOG entry travels with the release commit.
-- ONLY if this finalize is creating a NEW tag (a release bump): move every
-  reference to the PREVIOUS release tag up to the new one. Grep the whole repo
-  for the old tag name (e.g. `v5`); the surviving spot at release time is
-  usually `README.md`'s raw install link (`.../refs/tags/vN/index.js`). Update
-  each hit, commit with a `docs:` prefix, and if that commit lands after the
-  tag was created, move the tag to the new HEAD so the baseline is the final
-  commit. Never push. If the finalize is a code pass WITHOUT a new tag (no
-  version bump), skip this step entirely — pointing references at a tag that
-  doesn't exist would break the install link. "Without a new tag" only narrows
-  this reference-moving step; it never authorizes skipping steps 1-4.
-- Confirm the baseline marker with the user (e.g. the release version/tag name — the repo uses `refs/tags/vN` releases); create the tag locally as the baseline. Never push.
-- Before creating the tag, run the hygiene check — it fails if `SCRIPT_VERSION`, the README link, or the CHANGELOG entry disagree with the candidate tag:
+- For a NEW tag (`vN`), make ONE release commit containing the `CHANGELOG.md` entry, `SCRIPT_VERSION` bump to `vN`, and every README install-link update from the previous tag to `vN` (grep the whole repo for the old tag and update each hit). The changelog, bump, and links must travel together in the tagged commit — never split a changelog entry that announces a bump from the commit that makes it. Use a conventional message such as `chore: finalize vN release`. For a code pass WITHOUT a new tag, commit finalized changes normally and skip the version/README updates.
+- Before tagging, run the hygiene check — it fails if `SCRIPT_VERSION`, the README link, or the CHANGELOG entry disagree with the candidate tag:
 
   ```sh
   node tools/check-release.mjs --tag vN
   ```
 
-- Report the final message and tag clearly as the baseline in your response.
+- Create or move the local `vN` tag on that release commit; never push. Report the tag clearly as the baseline.
